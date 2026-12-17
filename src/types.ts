@@ -1,3 +1,5 @@
+import * as vscode from 'vscode';
+
 export interface CommandOpts {
 	cwd?: string;
 	command: string;
@@ -17,7 +19,7 @@ export interface CommandOpts {
 
 export interface ButtonOpts {
 	command: string;
-	tooltip: string;
+	tooltip: string | vscode.MarkdownString;
 	name: string;
 	color: string;
 }

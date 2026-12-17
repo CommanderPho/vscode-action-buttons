@@ -1,6 +1,7 @@
 import { buildConfigFromPackageJson } from './packageJson';
 import * as vscode from 'vscode';
 import { ButtonOpts, CommandOpts, Vars } from './types';
+import * as fs from 'fs';
 import * as path from 'path';
 
 const registerCommand = vscode.commands.registerCommand;
@@ -13,11 +14,11 @@ const init = async (context: vscode.ExtensionContext) => {
 	disposables.forEach(btn => btn.dispose());
 	Object.keys(terminals).forEach(key => delete terminals[key]);
 
-	const config = vscode.workspace.getConfiguration('actionButtons');
+	const config = vscode.workspace.getConfiguration('actionButtons', null);
 	const defaultColor = config.get<string>('defaultColor') || 'white';
 	const reloadButton = config.get<string>('reloadButton');
 	const loadNpmCommands = config.get<boolean>('loadNpmCommands') !== false;
-	const groupFolderCommands = config.get<boolean>('groupFolderCommands') === true;
+	const groupFolderCommands = config.get<boolean>('groupFolderCommands') !== false;
 	const cmds = config.get<CommandOpts[]>('commands');
 	const customVars = config.get<Vars>('customVars') || {};
 	const commands: CommandOpts[] = [];
@@ -83,19 +84,75 @@ const init = async (context: vscode.ExtensionContext) => {
 
 function registerFolderGroups(context: vscode.ExtensionContext, defaultColor: string): number {
 	const folders = vscode.workspace.workspaceFolders || [];
+	if (folders.length <= 1 && !vscode.workspace.workspaceFile) {
+		return 0;
+	}
+
+	const activeWorkspacePath =
+		vscode.workspace.workspaceFile && vscode.workspace.workspaceFile.scheme === 'file'
+			? normalizeFsPath(vscode.workspace.workspaceFile.fsPath)
+			: undefined;
+
 	let groupCount = 0;
 
 	folders.forEach((folder, folderIndex) => {
 		const folderConfig = vscode.workspace.getConfiguration('actionButtons', folder.uri);
 		const inspected = folderConfig.inspect<CommandOpts[]>('commands');
-		const folderCommands = inspected?.workspaceFolderValue;
+		const wsFileData =
+			folder.uri.scheme === 'file'
+				? readFolderWorkspaceFiles(folder.uri.fsPath, activeWorkspacePath)
+				: { commands: [], customVars: {} };
 
-		if (!folderCommands || !folderCommands.length) {
+		const seen = new Set<string>();
+		const folderCommands: CommandOpts[] = [];
+		const addCommand = (cmd: CommandOpts) => {
+			if (!cmd || !cmd.name || !cmd.command) {
+				return;
+			}
+			const key = `${cmd.name}\0${cmd.command}`;
+			if (!seen.has(key)) {
+				seen.add(key);
+				folderCommands.push(cmd);
+			}
+		};
+
+		(inspected?.workspaceFolderValue || []).forEach(addCommand);
+		wsFileData.commands.forEach(addCommand);
+
+		if (!folderCommands.length) {
 			return;
 		}
 
-		const folderCustomVars = folderConfig.get<Vars>('customVars') || {};
+		const folderCustomVars: Vars = {
+			...wsFileData.customVars,
+			...(folderConfig.get<Vars>('customVars') || {})
+		};
 		const vsCommand = `extension.actionButtons.group.${folderIndex}`;
+		const enabledCommands: string[] = [];
+		const tooltip = new vscode.MarkdownString(undefined, true);
+		tooltip.appendMarkdown(`**Actions for ${escapeMarkdown(folder.name)}**\n\n`);
+
+		folderCommands.forEach((cmd, cmdIndex) => {
+			const itemCommand = `extension.actionButtons.group.${folderIndex}.${cmdIndex}`;
+			enabledCommands.push(itemCommand);
+
+			const itemDisposable = registerCommand(itemCommand, async () => {
+				await executeAction(cmd, folderCustomVars, folder);
+			});
+			context.subscriptions.push(itemDisposable);
+			disposables.push(itemDisposable);
+
+			const label = escapeMarkdown(cmd.name);
+			const desc = cmd.tooltip || cmd.command;
+			tooltip.appendMarkdown(`- [${label}](command:${itemCommand})`);
+			if (desc) {
+				tooltip.appendMarkdown(` — ${escapeMarkdown(desc)}`);
+			}
+			tooltip.appendMarkdown('\n');
+		});
+
+		tooltip.appendMarkdown('\n_Click button to open QuickPick_');
+		tooltip.isTrusted = { enabledCommands };
 
 		const disposable = registerCommand(vsCommand, async () => {
 			const picked = await vscode.window.showQuickPick(
@@ -120,8 +177,8 @@ function registerFolderGroups(context: vscode.ExtensionContext, defaultColor: st
 
 		loadButton({
 			command: vsCommand,
-			name: folder.name,
-			tooltip: `Actions for ${folder.name}`,
+			name: `${folder.name} $(chevron-up)`,
+			tooltip,
 			color: defaultColor,
 		});
 		groupCount += 1;
@@ -304,6 +361,166 @@ function interpolateString(tpl: string, vars: Vars, customVars: Vars): string {
 		}
 	}
 	return result;
+}
+
+function escapeMarkdown(text: string): string {
+	return text
+		.replace(/\r?\n/g, ' ')
+		.replace(/([\\`*_{}[\]#+\-.!|>~<])/g, '\\$1');
+}
+
+function normalizeFsPath(filePath: string): string {
+	const resolved = path.resolve(filePath);
+	return process.platform === 'win32' ? resolved.toLowerCase() : resolved;
+}
+
+function stripJsonComments(text: string): string {
+	let result = '';
+	let inString = false;
+	let i = 0;
+
+	while (i < text.length) {
+		const ch = text[i];
+		const next = text[i + 1];
+
+		if (inString) {
+			result += ch;
+			if (ch === '\\' && next !== undefined) {
+				result += next;
+				i += 2;
+				continue;
+			}
+			if (ch === '"') {
+				inString = false;
+			}
+			i += 1;
+			continue;
+		}
+
+		if (ch === '"') {
+			inString = true;
+			result += ch;
+			i += 1;
+		} else if (ch === '/' && next === '/') {
+			i += 2;
+			while (i < text.length && text[i] !== '\n') {
+				i += 1;
+			}
+		} else if (ch === '/' && next === '*') {
+			i += 2;
+			while (i < text.length && !(text[i] === '*' && text[i + 1] === '/')) {
+				i += 1;
+			}
+			i += 2;
+		} else {
+			result += ch;
+			i += 1;
+		}
+	}
+
+	return result;
+}
+
+function stripTrailingCommas(text: string): string {
+	let result = '';
+	let inString = false;
+
+	for (let i = 0; i < text.length; i += 1) {
+		const ch = text[i];
+		const next = text[i + 1];
+
+		if (inString) {
+			result += ch;
+			if (ch === '\\' && next !== undefined) {
+				result += next;
+				i += 1;
+				continue;
+			}
+			if (ch === '"') {
+				inString = false;
+			}
+			continue;
+		}
+
+		if (ch === '"') {
+			inString = true;
+			result += ch;
+		} else if (ch === ',') {
+			let j = i + 1;
+			while (j < text.length && /\s/.test(text[j])) {
+				j += 1;
+			}
+			if (text[j] !== '}' && text[j] !== ']') {
+				result += ch;
+			}
+		} else {
+			result += ch;
+		}
+	}
+
+	return result;
+}
+
+export function parseJsonc(text: string): unknown {
+	const withoutBom = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
+	return JSON.parse(stripTrailingCommas(stripJsonComments(withoutBom)));
+}
+
+function readFolderWorkspaceFiles(
+	folderPath: string,
+	activeWorkspacePath: string | undefined
+): { commands: CommandOpts[]; customVars: Vars } {
+	const commands: CommandOpts[] = [];
+	const customVars: Vars = {};
+
+	let entries: fs.Dirent[];
+	try {
+		entries = fs.readdirSync(folderPath, { withFileTypes: true });
+	} catch {
+		return { commands, customVars };
+	}
+
+	const workspaceFiles = entries
+		.filter(entry => (entry.isFile() || entry.isSymbolicLink()) && entry.name.endsWith('.code-workspace'))
+		.map(entry => entry.name)
+		.sort((a, b) => a.localeCompare(b));
+
+	for (const fileName of workspaceFiles) {
+		const fullPath = path.join(folderPath, fileName);
+		if (activeWorkspacePath && normalizeFsPath(fullPath) === activeWorkspacePath) {
+			continue;
+		}
+
+		try {
+			const raw = fs.readFileSync(fullPath, 'utf8');
+			const parsed = parseJsonc(raw) as {
+				settings?: {
+					actionButtons?: {
+						commands?: CommandOpts[];
+						customVars?: Vars;
+					};
+				};
+			};
+			const actionButtons = parsed?.settings?.actionButtons;
+			if (!actionButtons || typeof actionButtons !== 'object') {
+				continue;
+			}
+			if (Array.isArray(actionButtons.commands)) {
+				commands.push(...actionButtons.commands);
+			}
+			if (
+				actionButtons.customVars &&
+				typeof actionButtons.customVars === 'object' &&
+				!Array.isArray(actionButtons.customVars)
+			) {
+				Object.assign(customVars, actionButtons.customVars);
+			}
+		} catch (err) {
+			console.warn(`VSCode Action Buttons: Failed to parse ${fullPath}:`, err);
+		}
+	}
+
+	return { commands, customVars };
 }
 
 export default init;
