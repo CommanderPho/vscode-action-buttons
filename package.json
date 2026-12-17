@@ -2,7 +2,7 @@
 	"name": "action-buttons-ext",
 	"displayName": "VSCode Action Buttons Ext",
 	"description": "Add customizable buttons to the status bar to execute commands in terminal or short-cut actions",
-	"version": "0.2.1",
+	"version": "0.2.2",
 	"icon": "images/logo-128.png",
 	"license": "SEE LICENSE IN LICENSE",
 	"publisher": "jkearins",
@@ -57,84 +57,194 @@
 						"commands": {
 							"type": "array",
 							"items": {
-								"type": "object",
-								"additionalProperties": false,
-								"required": [
-									"name",
-									"command"
-								],
-								"properties": {
-									"name": {
-										"type": "string",
-										"markdownDescription": "Name of the action button"
+								"oneOf": [
+									{
+										"type": "object",
+										"additionalProperties": false,
+										"required": [
+											"name",
+											"command"
+										],
+										"properties": {
+											"name": {
+												"type": "string",
+												"markdownDescription": "Name of the action button"
+											},
+											"command": {
+												"type": "string",
+												"markdownDescription": "Command to execute when action is activated.\n\nIf `useVsCodeApi` is `true`, this is the VS Code command to execute. Otherwise, this specifies the command to execute in the terminal"
+											},
+											"tooltip": {
+												"type": "string",
+												"markdownDescription": "Tooltip text to display when hovering over the button"
+											},
+											"color": {
+												"type": "string",
+												"markdownDescription": "Specifies the action button text color"
+											},
+											"cwd": {
+												"type": "string",
+												"markdownDescription": "Start directory when executing terminal command\n\nOnly valid when `useVsCodeApi` is `false`"
+											},
+											"singleInstance": {
+												"type": "boolean",
+												"default": false,
+												"markdownDescription": "Reopen associated terminal each time this action is activated\n\nOnly valid when `useVsCodeApi` is `false`"
+											},
+											"focus": {
+												"type": "boolean",
+												"default": false,
+												"markdownDescription": "Focus the terminal after executing the command.\n\nOnly valid when `useVsCodeApi` is `false`"
+											},
+											"useVsCodeApi": {
+												"type": "boolean",
+												"default": false,
+												"markdownDescription": "Specifies whether to execute a VS Code command or terminal command"
+											},
+											"args": {
+												"type": "array",
+												"items": {
+													"type": "string"
+												},
+												"default": [],
+												"markdownDescription": "List of arguments passed to VS Code command\n\nOnly valid when `useVsCodeApi` is `true`"
+											},
+											"ignoreCwd": {
+												"type": "boolean",
+												"default": false,
+												"markdownDescription": "Specifies whether to ignore `cwd` parameter while creating a terminal"
+											},
+											"ignoreClear": {
+												"type": "boolean",
+												"default": false,
+												"markdownDescription": "Specifies whether to send builtin `clear` command to the terminal before the user defined `command`"
+											},
+											"extraCommands": {
+												"type": "array",
+												"items": {
+													"type": "string"
+												},
+												"default": [],
+												"markdownDescription": "Specifies additional commands to be sent to the terminal just after the user defined `command`"
+											},
+											"terminalName": {
+												"type": "string",
+												"markdownDescription": "Specifies the terminal name in which the command(s) to be executed\n\nIf there is no runnig terminal with such name than new terminal with name `terminalName` will be created"
+											},
+											"timeoutAfterCreate": {
+												"type": "number",
+												"default": 0,
+												"markdownDescription": "Specifies timeout in milliseconds between creating a new terminal and sending a command to it\n\nIf terminal already exists no timeout inserted"
+											}
+										}
 									},
-									"command": {
-										"type": "string",
-										"markdownDescription": "Command to execute when action is activated.\n\nIf `useVsCodeApi` is `true`, this is the VS Code command to execute. Otherwise, this specifies the command to execute in the terminal"
-									},
-									"tooltip": {
-										"type": "string",
-										"markdownDescription": "Tooltip text to display when hovering over the button"
-									},
-									"color": {
-										"type": "string",
-										"markdownDescription": "Specifies the action button text color"
-									},
-									"cwd": {
-										"type": "string",
-										"markdownDescription": "Start directory when executing terminal command\n\nOnly valid when `useVsCodeApi` is `false`"
-									},
-									"singleInstance": {
-										"type": "boolean",
-										"default": false,
-										"markdownDescription": "Reopen associated terminal each time this action is activated\n\nOnly valid when `useVsCodeApi` is `false`"
-									},
-									"focus": {
-										"type": "boolean",
-										"default": false,
-										"markdownDescription": "Focus the terminal after executing the command.\n\nOnly valid when `useVsCodeApi` is `false`"
-									},
-									"useVsCodeApi": {
-										"type": "boolean",
-										"default": false,
-										"markdownDescription": "Specifies whether to execute a VS Code command or terminal command"
-									},
-									"args": {
-										"type": "array",
-										"items": {
-											"type": "string"
-										},
-										"default": [],
-										"markdownDescription": "List of arguments passed to VS Code command\n\nOnly valid when `useVsCodeApi` is `true`"
-									},
-									"ignoreCwd": {
-										"type": "boolean",
-										"default": false,
-										"markdownDescription": "Specifies whether to ignore `cwd` parameter while creating a terminal"
-									},
-									"ignoreClear": {
-										"type": "boolean",
-										"default": false,
-										"markdownDescription": "Specifies whether to send builtin `clear` command to the terminal before the user defined `command`"
-									},
-									"extraCommands": {
-										"type": "array",
-										"items": {
-											"type": "string"
-										},
-										"default": [],
-										"markdownDescription": "Specifies additional commands to be sent to the terminal just after the user defined `command`"
-									},
-									"terminalName": {
-										"type": "string",
-										"markdownDescription": "Specifies the terminal name in which the command(s) to be executed\n\nIf there is no runnig terminal with such name than new terminal with name `terminalName` will be created"
-									},
-									"timeoutAfterCreate": {
-										"type": "number",
-										"default": 0,
-										"markdownDescription": "Specifies timeout in milliseconds between creating a new terminal and sending a command to it\n\nIf terminal already exists no timeout inserted"
+									{
+										"type": "object",
+										"additionalProperties": false,
+										"required": [
+											"group",
+											"children"
+										],
+										"properties": {
+											"group": {
+												"type": "string",
+												"markdownDescription": "Name of the action button group"
+											},
+											"tooltip": {
+												"type": "string",
+												"markdownDescription": "Optional header and QuickPick placeholder for the group"
+											},
+											"color": {
+												"type": "string",
+												"markdownDescription": "Specifies the group button text color"
+											},
+											"children": {
+												"type": "array",
+												"markdownDescription": "List of action commands inside this group",
+												"items": {
+													"type": "object",
+													"additionalProperties": false,
+													"required": [
+														"name",
+														"command"
+													],
+													"properties": {
+														"name": {
+															"type": "string",
+															"markdownDescription": "Name of the action button"
+														},
+														"command": {
+															"type": "string",
+															"markdownDescription": "Command to execute when action is activated.\n\nIf `useVsCodeApi` is `true`, this is the VS Code command to execute. Otherwise, this specifies the command to execute in the terminal"
+														},
+														"tooltip": {
+															"type": "string",
+															"markdownDescription": "Tooltip text to display when hovering over the button"
+														},
+														"color": {
+															"type": "string",
+															"markdownDescription": "Specifies the action button text color"
+														},
+														"cwd": {
+															"type": "string",
+															"markdownDescription": "Start directory when executing terminal command\n\nOnly valid when `useVsCodeApi` is `false`"
+														},
+														"singleInstance": {
+															"type": "boolean",
+															"default": false,
+															"markdownDescription": "Reopen associated terminal each time this action is activated\n\nOnly valid when `useVsCodeApi` is `false`"
+														},
+														"focus": {
+															"type": "boolean",
+															"default": false,
+															"markdownDescription": "Focus the terminal after executing the command.\n\nOnly valid when `useVsCodeApi` is `false`"
+														},
+														"useVsCodeApi": {
+															"type": "boolean",
+															"default": false,
+															"markdownDescription": "Specifies whether to execute a VS Code command or terminal command"
+														},
+														"args": {
+															"type": "array",
+															"items": {
+																"type": "string"
+															},
+															"default": [],
+															"markdownDescription": "List of arguments passed to VS Code command\n\nOnly valid when `useVsCodeApi` is `true`"
+														},
+														"ignoreCwd": {
+															"type": "boolean",
+															"default": false,
+															"markdownDescription": "Specifies whether to ignore `cwd` parameter while creating a terminal"
+														},
+														"ignoreClear": {
+															"type": "boolean",
+															"default": false,
+															"markdownDescription": "Specifies whether to send builtin `clear` command to the terminal before the user defined `command`"
+														},
+														"extraCommands": {
+															"type": "array",
+															"items": {
+																"type": "string"
+															},
+															"default": [],
+															"markdownDescription": "Specifies additional commands to be sent to the terminal just after the user defined `command`"
+														},
+														"terminalName": {
+															"type": "string",
+															"markdownDescription": "Specifies the terminal name in which the command(s) to be executed\n\nIf there is no runnig terminal with such name than new terminal with name `terminalName` will be created"
+														},
+														"timeoutAfterCreate": {
+															"type": "number",
+															"default": 0,
+															"markdownDescription": "Specifies timeout in milliseconds between creating a new terminal and sending a command to it\n\nIf terminal already exists no timeout inserted"
+														}
+													}
+												}
+											}
+										}
 									}
-								}
+								]
 							}
 						},
 						"defaultColor": {

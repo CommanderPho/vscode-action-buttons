@@ -17,6 +17,24 @@ export interface CommandOpts {
 	timeoutAfterCreate: number;
 }
 
+export interface CommandGroupOpts {
+	group: string;
+	children: CommandOpts[];
+	color?: string;
+	tooltip?: string;
+}
+
+export type CommandEntry = CommandOpts | CommandGroupOpts;
+
+export function isCommandGroup(entry: CommandEntry | undefined | null): entry is CommandGroupOpts {
+	return Boolean(
+		entry &&
+		typeof entry === 'object' &&
+		typeof (entry as CommandGroupOpts).group === 'string' &&
+		Array.isArray((entry as CommandGroupOpts).children)
+	);
+}
+
 export interface ButtonOpts {
 	command: string;
 	tooltip: string | vscode.MarkdownString;

@@ -95,7 +95,7 @@ The extension is inspired by [vscode-action-buttons](https://github.com/seunlanl
 * **loadNpmCommands**
     * Whether or not to automatically generate action buttons from commands specified in `package.json`. Defaults to `false`.
 * **commands**
-    * List of action buttons to add to the status bar. Defaults to `[]`. See [Command Options](#command-options) for a list of valid options for each command.
+    * List of action buttons (or custom button groups) to add to the status bar. Defaults to `[]`. See [Command Options](#command-options) and [Custom Groups](#custom-groups).
 * 🔥 **customVars**
     * List of user defined config options. Defaults to `{}`. Can be used in commands for terminal in form like `${var}`.
 * 🔥 **groupFolderCommands**
@@ -137,6 +137,129 @@ The extension is inspired by [vscode-action-buttons](https://github.com/seunlanl
     * Specifies the terminal name in which the command(s) to be executed. If there is no runnnig terminal with such name than new terminal with name `terminalName` will be created. Defaults to empty string.
 * 🔥 **timeoutAfterCreate**
     * Specifies timeout in milliseconds between creating a new terminal and sending the command(s) to it. If terminal already exists no timeout inserted.
+
+## Custom Groups
+
+You can organize related buttons into a single status-bar dropdown group by placing a group object inside `actionButtons.commands` (single-level nesting). Groups appear inline with your other buttons as `<group> $(chevron-up)`; hovering displays a tooltip with clickable links to each command, and clicking opens a QuickPick menu.
+
+```json
+{
+	"group": "Notebooks",
+	"color": "orange",
+	"tooltip": "Notebook utilities",
+	"children": [
+		{
+			"name": "Toggle Cell Output Scrolling",
+			"useVsCodeApi": true,
+			"command": "notebook.cell.toggleOutputScrolling"
+		},
+		{
+			"name": "JupyterBook Build",
+			"tooltip": "Build the JupyterBook project",
+			"command": "jb build ."
+		}
+	]
+}
+```
+
+* **group** — Display name for the group button (required).
+* **children** — Array of command objects using the options above (required). Empty groups are omitted.
+* **color** — Optional text color for the group button (defaults to `defaultColor`). Note that VS Code tooltips and QuickPick items do not render per-item text colors for individual children.
+* **tooltip** — Optional header text in the hover tooltip and placeholder text in the QuickPick (defaults to `Actions for <group>`).
+
+### Full Example (Standalone + Grouped Buttons)
+
+Frequently used buttons like `Back` and `Forward` can remain standalone for one-click access while related actions are grouped together:
+
+```jsonc
+"actionButtons": {
+	"commands": [
+		{
+			"name": "Back",
+			"color": "white",
+			"useVsCodeApi": true,
+			"command": "workbench.action.navigateBack"
+		},
+		{
+			"name": "Forward",
+			"color": "white",
+			"useVsCodeApi": true,
+			"command": "workbench.action.navigateForward"
+		},
+		{
+			"group": "Notebooks",
+			"color": "#ed9600",
+			"tooltip": "Notebook and JupyterBook actions",
+			"children": [
+				{
+					"name": "Toggle Cell Output Scrolling",
+					"color": "orange",
+					"useVsCodeApi": true,
+					"command": "notebook.cell.toggleOutputScrolling"
+				},
+				{
+					"name": "JupyterBook Build",
+					"tooltip": "Build the JupyterBook project",
+					"color": "#ed9600",
+					"useVsCodeApi": false,
+					"command": "jupyter-book build docs; ${workspaceFolder}/.venv/bin/python scripts/open_docs.py"
+				}
+			]
+		},
+		{
+			"group": "Tools",
+			"color": "#ffed78",
+			"tooltip": "Launch standalone GUI tools and examples",
+			"children": [
+				{
+					"name": "PyQtGraph Examples",
+					"tooltip": "Launch PyQtGraph examples browser",
+					"color": "#d4e6ec",
+					"useVsCodeApi": false,
+					"command": "cd ${workspaceFolder} && poetry run python \"examples/pyqtgraph_examples.py\""
+				},
+				{
+					"name": "ViTables Launch",
+					"tooltip": "Launch ViTables PyTables GUI (HDF5, etc.)",
+					"color": "#ffed78",
+					"useVsCodeApi": false,
+					"command": "${workspaceFolder}/.venv/bin/python -m vitables"
+				}
+			]
+		},
+		{
+			"group": "IDE",
+			"color": "#99CCFF",
+			"tooltip": "Editor and language server actions",
+			"children": [
+				{
+					"name": "Restart Python Language Server",
+					"color": "#00FF00",
+					"useVsCodeApi": true,
+					"command": "python.analysis.restartLanguageServer"
+				},
+				{
+					"name": "VSCode Dev Console",
+					"color": "#99CCFF",
+					"useVsCodeApi": true,
+					"command": "workbench.action.toggleDevTools"
+				}
+			]
+		}
+	],
+	"defaultColor": "grey",
+	"reloadButton": "↻",
+	"loadNpmCommands": true
+}
+```
+
+### Hover Tooltip Delay
+
+VS Code does not expose a per-item hover delay for status bar buttons. Clicking a group opens the QuickPick immediately, and to reduce the delay before the clickable hover tooltip appears you can lower VS Code's global workbench hover delay (in milliseconds):
+
+```json
+"workbench.hover.delay": 100
+```
 
 ## Config Vars
 

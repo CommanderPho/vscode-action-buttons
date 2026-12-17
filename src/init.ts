@@ -1,6 +1,6 @@
 import { buildConfigFromPackageJson } from './packageJson';
 import * as vscode from 'vscode';
-import { ButtonOpts, CommandOpts, Vars } from './types';
+import { ButtonOpts, CommandEntry, CommandOpts, Vars, isCommandGroup } from './types';
 import * as fs from 'fs';
 import * as path from 'path';
 
@@ -19,9 +19,9 @@ const init = async (context: vscode.ExtensionContext) => {
 	const reloadButton = config.get<string>('reloadButton');
 	const loadNpmCommands = config.get<boolean>('loadNpmCommands') !== false;
 	const groupFolderCommands = config.get<boolean>('groupFolderCommands') !== false;
-	const cmds = config.get<CommandOpts[]>('commands');
+	const cmds = config.get<CommandEntry[]>('commands');
 	const customVars = config.get<Vars>('customVars') || {};
-	const commands: CommandOpts[] = [];
+	const commands: CommandEntry[] = [];
 
 	if (reloadButton !== null) {
 		loadButton({
@@ -49,8 +49,35 @@ const init = async (context: vscode.ExtensionContext) => {
 		commands.push(...(await buildConfigFromPackageJson(defaultColor)));
 	}
 
+	let registeredCount = 0;
+	let customGroupIndex = 0;
 	if (commands.length) {
-		commands.forEach((cmd: CommandOpts) => {
+		commands.forEach((entry: CommandEntry) => {
+			if (isCommandGroup(entry)) {
+				const validChildren = entry.children.filter(child => child && child.name && child.command);
+				if (!validChildren.length) {
+					return;
+				}
+				const header = entry.tooltip || `Actions for ${entry.group}`;
+				registerGroupButton({
+					context,
+					idPrefix: `extension.actionButtons.customGroup.${customGroupIndex}`,
+					title: entry.group,
+					header,
+					placeHolder: header,
+					items: validChildren.map(cmd => ({ cmd })),
+					color: entry.color || defaultColor,
+					customVars
+				});
+				customGroupIndex += 1;
+				registeredCount += 1;
+				return;
+			}
+
+			const cmd = entry;
+			if (!cmd || !cmd.name) {
+				return;
+			}
 			const vsCommand = `extension.${cmd.name.replace(' ', '')}`;
 
 			const disposable = registerCommand(vsCommand, async () => {
@@ -66,6 +93,7 @@ const init = async (context: vscode.ExtensionContext) => {
 				tooltip: cmd.tooltip || cmd.command,
 				color: cmd.color || defaultColor,
 			});
+			registeredCount += 1;
 		});
 	}
 
@@ -74,13 +102,102 @@ const init = async (context: vscode.ExtensionContext) => {
 		folderGroupCount = registerFolderGroups(context, defaultColor);
 	}
 
-	if (!commands.length && folderGroupCount === 0) {
+	if (registeredCount === 0 && folderGroupCount === 0) {
 		vscode.window.setStatusBarMessage(
 			'VSCode Action Buttons: There are no commands to run.',
 			4000
 		);
 	}
 };
+
+interface GroupItem {
+	cmd: CommandOpts;
+	groupLabel?: string;
+}
+
+interface GroupButtonOpts {
+	context: vscode.ExtensionContext;
+	idPrefix: string;
+	title: string;
+	header: string;
+	placeHolder: string;
+	items: GroupItem[];
+	color: string;
+	customVars: Vars;
+	folder?: vscode.WorkspaceFolder;
+}
+
+function registerGroupButton({
+	context,
+	idPrefix,
+	title,
+	header,
+	placeHolder,
+	items,
+	color,
+	customVars,
+	folder
+}: GroupButtonOpts) {
+	const enabledCommands: string[] = [];
+	const tooltip = new vscode.MarkdownString(undefined, true);
+	tooltip.appendMarkdown(`**${escapeMarkdown(header)}**\n\n`);
+
+	items.forEach((item, cmdIndex) => {
+		const { cmd, groupLabel } = item;
+		const itemCommand = `${idPrefix}.${cmdIndex}`;
+		enabledCommands.push(itemCommand);
+
+		const itemDisposable = registerCommand(itemCommand, async () => {
+			await executeAction(cmd, customVars, folder);
+		});
+		context.subscriptions.push(itemDisposable);
+		disposables.push(itemDisposable);
+
+		const label = escapeMarkdown(cmd.name);
+		const desc = cmd.tooltip || cmd.command;
+		tooltip.appendMarkdown(`- [${label}](command:${itemCommand})`);
+		if (groupLabel) {
+			tooltip.appendMarkdown(` _(${escapeMarkdown(groupLabel)})_`);
+		}
+		if (desc) {
+			tooltip.appendMarkdown(` — ${escapeMarkdown(desc)}`);
+		}
+		tooltip.appendMarkdown('\n');
+	});
+
+	tooltip.appendMarkdown('\n_Click button to open QuickPick_');
+	tooltip.isTrusted = { enabledCommands };
+
+	const disposable = registerCommand(idPrefix, async () => {
+		const picked = await vscode.window.showQuickPick(
+			items.map(item => ({
+				label: item.cmd.name,
+				description: item.cmd.tooltip || item.cmd.command,
+				detail: item.groupLabel,
+				cmd: item.cmd
+			})),
+			{
+				placeHolder,
+				matchOnDescription: true,
+				matchOnDetail: true
+			}
+		);
+
+		if (picked) {
+			await executeAction(picked.cmd, customVars, folder);
+		}
+	});
+
+	context.subscriptions.push(disposable);
+	disposables.push(disposable);
+
+	loadButton({
+		command: idPrefix,
+		name: `${title} $(chevron-up)`,
+		tooltip,
+		color,
+	});
+}
 
 function registerFolderGroups(context: vscode.ExtensionContext, defaultColor: string): number {
 	const folders = vscode.workspace.workspaceFolders || [];
@@ -97,29 +214,36 @@ function registerFolderGroups(context: vscode.ExtensionContext, defaultColor: st
 
 	folders.forEach((folder, folderIndex) => {
 		const folderConfig = vscode.workspace.getConfiguration('actionButtons', folder.uri);
-		const inspected = folderConfig.inspect<CommandOpts[]>('commands');
+		const inspected = folderConfig.inspect<CommandEntry[]>('commands');
 		const wsFileData =
 			folder.uri.scheme === 'file'
 				? readFolderWorkspaceFiles(folder.uri.fsPath, activeWorkspacePath)
 				: { commands: [], customVars: {} };
 
 		const seen = new Set<string>();
-		const folderCommands: CommandOpts[] = [];
-		const addCommand = (cmd: CommandOpts) => {
+		const folderItems: GroupItem[] = [];
+		const addCommand = (cmd: CommandOpts, groupLabel?: string) => {
 			if (!cmd || !cmd.name || !cmd.command) {
 				return;
 			}
 			const key = `${cmd.name}\0${cmd.command}`;
 			if (!seen.has(key)) {
 				seen.add(key);
-				folderCommands.push(cmd);
+				folderItems.push({ cmd, groupLabel });
+			}
+		};
+		const addEntry = (entry: CommandEntry) => {
+			if (isCommandGroup(entry)) {
+				entry.children.forEach(child => addCommand(child, entry.group));
+			} else {
+				addCommand(entry);
 			}
 		};
 
-		(inspected?.workspaceFolderValue || []).forEach(addCommand);
-		wsFileData.commands.forEach(addCommand);
+		(inspected?.workspaceFolderValue || []).forEach(addEntry);
+		wsFileData.commands.forEach(addEntry);
 
-		if (!folderCommands.length) {
+		if (!folderItems.length) {
 			return;
 		}
 
@@ -127,59 +251,16 @@ function registerFolderGroups(context: vscode.ExtensionContext, defaultColor: st
 			...wsFileData.customVars,
 			...(folderConfig.get<Vars>('customVars') || {})
 		};
-		const vsCommand = `extension.actionButtons.group.${folderIndex}`;
-		const enabledCommands: string[] = [];
-		const tooltip = new vscode.MarkdownString(undefined, true);
-		tooltip.appendMarkdown(`**Actions for ${escapeMarkdown(folder.name)}**\n\n`);
-
-		folderCommands.forEach((cmd, cmdIndex) => {
-			const itemCommand = `extension.actionButtons.group.${folderIndex}.${cmdIndex}`;
-			enabledCommands.push(itemCommand);
-
-			const itemDisposable = registerCommand(itemCommand, async () => {
-				await executeAction(cmd, folderCustomVars, folder);
-			});
-			context.subscriptions.push(itemDisposable);
-			disposables.push(itemDisposable);
-
-			const label = escapeMarkdown(cmd.name);
-			const desc = cmd.tooltip || cmd.command;
-			tooltip.appendMarkdown(`- [${label}](command:${itemCommand})`);
-			if (desc) {
-				tooltip.appendMarkdown(` — ${escapeMarkdown(desc)}`);
-			}
-			tooltip.appendMarkdown('\n');
-		});
-
-		tooltip.appendMarkdown('\n_Click button to open QuickPick_');
-		tooltip.isTrusted = { enabledCommands };
-
-		const disposable = registerCommand(vsCommand, async () => {
-			const picked = await vscode.window.showQuickPick(
-				folderCommands.map(cmd => ({
-					label: cmd.name,
-					description: cmd.tooltip || cmd.command,
-					cmd
-				})),
-				{
-					placeHolder: `Actions for ${folder.name}`,
-					matchOnDescription: true
-				}
-			);
-
-			if (picked) {
-				await executeAction(picked.cmd, folderCustomVars, folder);
-			}
-		});
-
-		context.subscriptions.push(disposable);
-		disposables.push(disposable);
-
-		loadButton({
-			command: vsCommand,
-			name: `${folder.name} $(chevron-up)`,
-			tooltip,
+		registerGroupButton({
+			context,
+			idPrefix: `extension.actionButtons.group.${folderIndex}`,
+			title: folder.name,
+			header: `Actions for ${folder.name}`,
+			placeHolder: `Actions for ${folder.name}`,
+			items: folderItems,
 			color: defaultColor,
+			customVars: folderCustomVars,
+			folder
 		});
 		groupCount += 1;
 	});
@@ -469,8 +550,8 @@ export function parseJsonc(text: string): unknown {
 function readFolderWorkspaceFiles(
 	folderPath: string,
 	activeWorkspacePath: string | undefined
-): { commands: CommandOpts[]; customVars: Vars } {
-	const commands: CommandOpts[] = [];
+): { commands: CommandEntry[]; customVars: Vars } {
+	const commands: CommandEntry[] = [];
 	const customVars: Vars = {};
 
 	let entries: fs.Dirent[];
@@ -496,7 +577,7 @@ function readFolderWorkspaceFiles(
 			const parsed = parseJsonc(raw) as {
 				settings?: {
 					actionButtons?: {
-						commands?: CommandOpts[];
+						commands?: CommandEntry[];
 						customVars?: Vars;
 					};
 				};
