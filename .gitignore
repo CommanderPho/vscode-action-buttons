@@ -5,3 +5,7 @@ package-lock.json
 *.vsix
 *.lock
 *.log
+
+# Change Clusters (local metadata — do not commit)
+.vscode/change-clusters/
+.change-clusters/

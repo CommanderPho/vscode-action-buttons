@@ -1,3 +1,8 @@
+### 0.2.1
+
+* `groupFolderCommands` now defaults to `true` and also scans top-level `*.code-workspace` files inside each workspace folder (skipping the currently open workspace file and parsing JSONC comments/trailing commas).
+* Passed `null` resource scope when reading root `actionButtons` configuration to avoid the VS Code resource-scope warning.
+
 ### 0.2.0
 
 Added `groupFolderCommands` setting for multi-root workspaces. When enabled, folder-scoped `actionButtons.commands` from each root's `.vscode/settings.json` appear as a status-bar group; clicking the group opens a QuickPick to run one command. `actionButtons` is now resource-scoped so folder settings apply.
