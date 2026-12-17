@@ -28,7 +28,8 @@
 		"terminal"
 	],
 	"activationEvents": [
-		"*"
+		"onStartupFinished",
+		"onCommand:extension.refreshButtons"
 	],
 	"main": "./out/extension",
 	"contributes": {
