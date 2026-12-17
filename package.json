@@ -51,7 +51,8 @@
 						"defaultColor": "white",
 						"reloadButton": "↻",
 						"loadNpmCommands": false,
-						"groupFolderCommands": true
+						"groupFolderCommands": true,
+						"exclude": []
 					},
 					"properties": {
 						"commands": {
@@ -282,6 +283,43 @@
 							"required": false,
 							"default": true,
 							"markdownDescription": "When enabled in a multi-root workspace, collect `actionButtons.commands` from each folder's `.vscode/settings.json` and top-level `*.code-workspace` files (excluding the currently open workspace file) and show one status-bar group per folder. Clicking a group opens a QuickPick to run one of that folder's commands"
+						},
+						"exclude": {
+							"type": "array",
+							"default": [],
+							"markdownDescription": "Rules for hiding matching action buttons and groups across all sources (configured `commands`, `loadNpmCommands`, and discovered folder commands). Each rule object is an AND match across its specified fields; an item is excluded if it matches any rule. Rules without a non-empty match field are ignored.",
+							"items": {
+								"type": "object",
+								"additionalProperties": false,
+								"anyOf": [
+									{ "required": ["name"] },
+									{ "required": ["group"] },
+									{ "required": ["command"] },
+									{ "required": ["path"] }
+								],
+								"properties": {
+									"name": {
+										"type": "string",
+										"markdownDescription": "Glob pattern (`*`, `?`) matched against the action button name (case-insensitive by default)."
+									},
+									"group": {
+										"type": "string",
+										"markdownDescription": "Glob pattern (`*`, `?`) matched against a custom group or folder group name (case-insensitive by default)."
+									},
+									"command": {
+										"type": "string",
+										"markdownDescription": "Glob pattern (`*`, `?`) matched against the raw command string (case-insensitive by default)."
+									},
+									"path": {
+										"type": "string",
+										"markdownDescription": "Glob pattern (`*`, `**`, `?`) matched against the item's source path or folder name. A trailing `/` matches everything inside that folder (e.g. `super_cool_repo/`). Case-insensitive on Windows by default."
+									},
+									"caseSensitive": {
+										"type": "boolean",
+										"markdownDescription": "Override default case sensitivity for all fields in this rule."
+									}
+								}
+							}
 						}
 					}
 				}

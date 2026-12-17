@@ -1,6 +1,7 @@
 import { buildConfigFromPackageJson } from './packageJson';
+import { createExcludeMatcher } from './exclude';
 import * as vscode from 'vscode';
-import { ButtonOpts, CommandEntry, CommandOpts, Vars, isCommandGroup } from './types';
+import { ButtonOpts, CommandEntry, CommandOpts, ExcludeRule, ExcludeTarget, Vars, isCommandGroup } from './types';
 import * as fs from 'fs';
 import * as path from 'path';
 
@@ -21,7 +22,15 @@ const init = async (context: vscode.ExtensionContext) => {
 	const groupFolderCommands = config.get<boolean>('groupFolderCommands') !== false;
 	const cmds = config.get<CommandEntry[]>('commands');
 	const customVars = config.get<Vars>('customVars') || {};
-	const commands: CommandEntry[] = [];
+	const excludeRules = config.get<ExcludeRule[]>('exclude') || [];
+	const isExcluded = createExcludeMatcher(excludeRules);
+	const commands: Array<{ entry: CommandEntry; sourcePaths: string[] }> = [];
+
+	const activeWorkspaceFile =
+		vscode.workspace.workspaceFile && vscode.workspace.workspaceFile.scheme === 'file'
+			? vscode.workspace.workspaceFile.fsPath
+			: undefined;
+	const activeWorkspaceDir = activeWorkspaceFile ? path.dirname(activeWorkspaceFile) : undefined;
 
 	if (reloadButton !== null) {
 		loadButton({
@@ -42,19 +51,56 @@ const init = async (context: vscode.ExtensionContext) => {
 	}
 
 	if (cmds && cmds.length) {
-		commands.push(...cmds);
+		const inspectedCmds = config.inspect<CommandEntry[]>('commands');
+		let topLevelSourcePaths: string[] = [];
+		if (inspectedCmds?.workspaceValue !== undefined) {
+			if (activeWorkspaceFile) {
+				topLevelSourcePaths = collectSourcePaths(
+					[activeWorkspaceFile, path.basename(activeWorkspaceFile)],
+					activeWorkspaceDir
+				);
+			} else {
+				const singleFolder = vscode.workspace.workspaceFolders?.[0];
+				if (singleFolder && singleFolder.uri.scheme === 'file') {
+					topLevelSourcePaths = collectSourcePaths([
+						singleFolder.name,
+						singleFolder.uri.fsPath,
+						path.join(singleFolder.uri.fsPath, '.vscode', 'settings.json')
+					]);
+				}
+			}
+		}
+		cmds.forEach(entry => commands.push({ entry, sourcePaths: topLevelSourcePaths }));
 	}
 
 	if (loadNpmCommands !== false) {
-		commands.push(...(await buildConfigFromPackageJson(defaultColor)));
+		const rootPath = vscode.workspace.rootPath;
+		const npmSourcePaths = rootPath
+			? collectSourcePaths([rootPath, path.join(rootPath, 'package.json')], activeWorkspaceDir)
+			: [];
+		const npmCmds = await buildConfigFromPackageJson(defaultColor);
+		npmCmds.forEach(entry => commands.push({ entry, sourcePaths: npmSourcePaths }));
 	}
 
 	let registeredCount = 0;
 	let customGroupIndex = 0;
 	if (commands.length) {
-		commands.forEach((entry: CommandEntry) => {
+		commands.forEach(({ entry, sourcePaths }) => {
 			if (isCommandGroup(entry)) {
-				const validChildren = entry.children.filter(child => child && child.name && child.command);
+				if (isExcluded({ groups: [entry.group], sourcePaths })) {
+					return;
+				}
+				const validChildren = entry.children.filter(child =>
+					child &&
+					child.name &&
+					child.command &&
+					!isExcluded({
+						name: child.name,
+						command: child.command,
+						groups: [entry.group],
+						sourcePaths
+					})
+				);
 				if (!validChildren.length) {
 					return;
 				}
@@ -78,6 +124,9 @@ const init = async (context: vscode.ExtensionContext) => {
 			if (!cmd || !cmd.name) {
 				return;
 			}
+			if (isExcluded({ name: cmd.name, command: cmd.command, sourcePaths })) {
+				return;
+			}
 			const vsCommand = `extension.${cmd.name.replace(' ', '')}`;
 
 			const disposable = registerCommand(vsCommand, async () => {
@@ -99,7 +148,7 @@ const init = async (context: vscode.ExtensionContext) => {
 
 	let folderGroupCount = 0;
 	if (groupFolderCommands) {
-		folderGroupCount = registerFolderGroups(context, defaultColor);
+		folderGroupCount = registerFolderGroups(context, defaultColor, isExcluded, activeWorkspaceFile, activeWorkspaceDir);
 	}
 
 	if (registeredCount === 0 && folderGroupCount === 0) {
@@ -199,31 +248,53 @@ function registerGroupButton({
 	});
 }
 
-function registerFolderGroups(context: vscode.ExtensionContext, defaultColor: string): number {
+function registerFolderGroups(
+	context: vscode.ExtensionContext,
+	defaultColor: string,
+	isExcluded: (target: ExcludeTarget) => boolean,
+	activeWorkspaceFile: string | undefined,
+	activeWorkspaceDir: string | undefined
+): number {
 	const folders = vscode.workspace.workspaceFolders || [];
 	if (folders.length <= 1 && !vscode.workspace.workspaceFile) {
 		return 0;
 	}
 
-	const activeWorkspacePath =
-		vscode.workspace.workspaceFile && vscode.workspace.workspaceFile.scheme === 'file'
-			? normalizeFsPath(vscode.workspace.workspaceFile.fsPath)
-			: undefined;
+	const activeWorkspacePath = activeWorkspaceFile ? normalizeFsPath(activeWorkspaceFile) : undefined;
 
 	let groupCount = 0;
 
 	folders.forEach((folder, folderIndex) => {
+		const isFileFolder = folder.uri.scheme === 'file';
+		const folderBasePaths = collectSourcePaths(
+			isFileFolder ? [folder.name, folder.uri.fsPath] : [folder.name],
+			activeWorkspaceDir
+		);
+		if (isExcluded({ groups: [folder.name], sourcePaths: folderBasePaths })) {
+			return;
+		}
+
 		const folderConfig = vscode.workspace.getConfiguration('actionButtons', folder.uri);
 		const inspected = folderConfig.inspect<CommandEntry[]>('commands');
-		const wsFileData =
-			folder.uri.scheme === 'file'
-				? readFolderWorkspaceFiles(folder.uri.fsPath, activeWorkspacePath)
-				: { commands: [], customVars: {} };
+		const wsFileData = isFileFolder
+			? readFolderWorkspaceFiles(folder.uri.fsPath, activeWorkspacePath)
+			: { entries: [], customVars: {} };
+
+		const settingsSourcePaths = isFileFolder
+			? collectSourcePaths(
+				[...folderBasePaths, path.join(folder.uri.fsPath, '.vscode', 'settings.json')],
+				activeWorkspaceDir
+			)
+			: folderBasePaths;
 
 		const seen = new Set<string>();
 		const folderItems: GroupItem[] = [];
-		const addCommand = (cmd: CommandOpts, groupLabel?: string) => {
+		const addCommand = (cmd: CommandOpts, sourcePaths: string[], groupLabel?: string) => {
 			if (!cmd || !cmd.name || !cmd.command) {
+				return;
+			}
+			const groups = groupLabel ? [folder.name, groupLabel] : [folder.name];
+			if (isExcluded({ name: cmd.name, command: cmd.command, groups, sourcePaths })) {
 				return;
 			}
 			const key = `${cmd.name}\0${cmd.command}`;
@@ -232,16 +303,25 @@ function registerFolderGroups(context: vscode.ExtensionContext, defaultColor: st
 				folderItems.push({ cmd, groupLabel });
 			}
 		};
-		const addEntry = (entry: CommandEntry) => {
+		const addEntry = (entry: CommandEntry, sourcePaths: string[]) => {
 			if (isCommandGroup(entry)) {
-				entry.children.forEach(child => addCommand(child, entry.group));
+				if (isExcluded({ groups: [folder.name, entry.group], sourcePaths })) {
+					return;
+				}
+				entry.children.forEach(child => addCommand(child, sourcePaths, entry.group));
 			} else {
-				addCommand(entry);
+				addCommand(entry, sourcePaths);
 			}
 		};
 
-		(inspected?.workspaceFolderValue || []).forEach(addEntry);
-		wsFileData.commands.forEach(addEntry);
+		(inspected?.workspaceFolderValue || []).forEach(entry => addEntry(entry, settingsSourcePaths));
+		wsFileData.entries.forEach(({ entry, sourcePath }) => {
+			const wsSourcePaths = collectSourcePaths(
+				[...folderBasePaths, sourcePath, path.basename(sourcePath)],
+				activeWorkspaceDir
+			);
+			addEntry(entry, wsSourcePaths);
+		});
 
 		if (!folderItems.length) {
 			return;
@@ -450,6 +530,23 @@ function escapeMarkdown(text: string): string {
 		.replace(/([\\`*_{}[\]#+\-.!|>~<])/g, '\\$1');
 }
 
+function collectSourcePaths(paths: Array<string | undefined>, baseDir?: string): string[] {
+	const result = new Set<string>();
+	for (const p of paths) {
+		if (!p) {
+			continue;
+		}
+		result.add(p);
+		if (baseDir && path.isAbsolute(p)) {
+			const rel = path.relative(baseDir, p);
+			if (rel && !rel.startsWith('..') && !path.isAbsolute(rel)) {
+				result.add(rel);
+			}
+		}
+	}
+	return Array.from(result);
+}
+
 function normalizeFsPath(filePath: string): string {
 	const resolved = path.resolve(filePath);
 	return process.platform === 'win32' ? resolved.toLowerCase() : resolved;
@@ -550,15 +647,15 @@ export function parseJsonc(text: string): unknown {
 function readFolderWorkspaceFiles(
 	folderPath: string,
 	activeWorkspacePath: string | undefined
-): { commands: CommandEntry[]; customVars: Vars } {
-	const commands: CommandEntry[] = [];
+): { entries: Array<{ entry: CommandEntry; sourcePath: string }>; customVars: Vars } {
+	const sourcedEntries: Array<{ entry: CommandEntry; sourcePath: string }> = [];
 	const customVars: Vars = {};
 
 	let entries: fs.Dirent[];
 	try {
 		entries = fs.readdirSync(folderPath, { withFileTypes: true });
 	} catch {
-		return { commands, customVars };
+		return { entries: sourcedEntries, customVars };
 	}
 
 	const workspaceFiles = entries
@@ -587,7 +684,7 @@ function readFolderWorkspaceFiles(
 				continue;
 			}
 			if (Array.isArray(actionButtons.commands)) {
-				commands.push(...actionButtons.commands);
+				actionButtons.commands.forEach(entry => sourcedEntries.push({ entry, sourcePath: fullPath }));
 			}
 			if (
 				actionButtons.customVars &&
@@ -601,7 +698,7 @@ function readFolderWorkspaceFiles(
 		}
 	}
 
-	return { commands, customVars };
+	return { entries: sourcedEntries, customVars };
 }
 
 export default init;

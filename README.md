@@ -100,6 +100,20 @@ The extension is inspired by [vscode-action-buttons](https://github.com/seunlanl
     * List of user defined config options. Defaults to `{}`. Can be used in commands for terminal in form like `${var}`.
 * 🔥 **groupFolderCommands**
     * When enabled in a multi-root workspace, collect `actionButtons.commands` defined in each folder's `.vscode/settings.json` and top-level `*.code-workspace` files (excluding the currently open workspace file) and show one status-bar group per folder. Clicking a group opens a QuickPick to run one of that folder's commands. Defaults to `true`. User/workspace-level buttons still appear individually.
+* **exclude**
+    * Array of rule objects used to hide matching action buttons and groups across all sources (configured `commands`, `loadNpmCommands`, and discovered folder `.vscode/settings.json` / `*.code-workspace` items). Defaults to `[]`. The reload button is never excluded.
+    * Each rule supports `name`, `group`, `command`, `path`, and an optional `caseSensitive` override. All specified fields in a single rule must match (**AND**), and an item is hidden if it matches any rule (**OR**). Empty rules are ignored, and groups whose items are all excluded are omitted automatically.
+    * `name`, `group`, and `command` accept `*` and `?` globs (case-insensitive by default). `path` accepts `*`, `**`, and `?` globs against the item's source path or folder name (case-insensitive on Windows by default), and a trailing `/` matches everything discovered inside that folder (e.g. `super_cool_repo/`).
+
+```json
+	"actionButtons": {
+		"exclude": [
+			{ "name": "debug* Build" },
+			{ "path": "super_cool_repo/" },
+			{ "name": "Deploy*", "path": "legacy_app/" }
+		]
+	}
+```
 
 ## Command Options
 

@@ -45,3 +45,18 @@ export interface ButtonOpts {
 export interface Vars {
     [key: `${string}`]: string;
 }
+
+export interface ExcludeRule {
+	name?: string;
+	group?: string;
+	command?: string;
+	path?: string;
+	caseSensitive?: boolean;
+}
+
+export interface ExcludeTarget {
+	name?: string;
+	command?: string;
+	groups?: string[];
+	sourcePaths?: string[];
+}
