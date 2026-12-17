@@ -2,7 +2,7 @@
 	"name": "action-buttons-ext",
 	"displayName": "VSCode Action Buttons Ext",
 	"description": "Add customizable buttons to the status bar to execute commands in terminal or short-cut actions",
-	"version": "0.1.1",
+	"version": "0.2.0",
 	"icon": "images/logo-128.png",
 	"license": "SEE LICENSE IN LICENSE",
 	"publisher": "jkearins",
@@ -44,12 +44,14 @@
 			"properties": {
 				"actionButtons": {
 					"type": "object",
+					"scope": "resource",
 					"additionalProperties": false,
 					"default": {
 						"commands": [],
 						"defaultColor": "white",
 						"reloadButton": "↻",
-						"loadNpmCommands": false
+						"loadNpmCommands": false,
+						"groupFolderCommands": false
 					},
 					"properties": {
 						"commands": {
@@ -164,6 +166,12 @@
 							},
 							"default": {},
 							"markdownDescription": "List of user defined config options\n\nCan be used in commands for terminal in form like ${var}"
+						},
+						"groupFolderCommands": {
+							"type": "boolean",
+							"required": false,
+							"default": false,
+							"markdownDescription": "When enabled in a multi-root workspace, collect `actionButtons.commands` from each folder's `.vscode/settings.json` and show one status-bar group per folder. Clicking a group opens a QuickPick to run one of that folder's commands"
 						}
 					}
 				}

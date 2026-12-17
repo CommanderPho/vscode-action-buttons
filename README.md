@@ -26,6 +26,8 @@ The extension is inspired by [vscode-action-buttons](https://github.com/seunlanl
 * Builtin command `clear` before the custom command is now conditional.
 * User defined config options can be used in commands for terminal.
   * Use these variables in form like `${var}`.
+* Multi-root folder groups via `groupFolderCommands`.
+  * Define `actionButtons.commands` in a folder's `.vscode/settings.json`. With the setting enabled, that folder appears as one status-bar button; click it to pick a command from a QuickPick.
 
 ## Donation
 
@@ -96,6 +98,8 @@ The extension is inspired by [vscode-action-buttons](https://github.com/seunlanl
     * List of action buttons to add to the status bar. Defaults to `[]`. See [Command Options](#command-options) for a list of valid options for each command.
 * 🔥 **customVars**
     * List of user defined config options. Defaults to `{}`. Can be used in commands for terminal in form like `${var}`.
+* 🔥 **groupFolderCommands**
+    * When enabled in a multi-root workspace, collect `actionButtons.commands` defined in each folder's `.vscode/settings.json` and show one status-bar group per folder. Clicking a group opens a QuickPick to run one of that folder's commands. Defaults to `false`. User/workspace-level buttons still appear individually.
 
 ## Command Options
 
