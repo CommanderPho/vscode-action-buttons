@@ -4,13 +4,21 @@ on:
   release:
     types: [published]
   workflow_dispatch:
+    inputs:
+      publish_marketplace:
+        description: Publish to Visual Studio Marketplace
+        type: boolean
+        default: true
+      publish_openvsx:
+        description: Publish to Open VSX Registry
+        type: boolean
+        default: true
 
 jobs:
-  publish:
+  package:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      id-token: write
     steps:
       - uses: actions/checkout@v4
 
@@ -21,5 +29,60 @@ jobs:
       - name: Install dependencies
         run: npm install
 
+      - name: Package VSIX
+        run: npx --yes @vscode/vsce package --no-yarn -o extension.vsix
+
+      - name: Upload VSIX artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: vsix
+          path: extension.vsix
+          retention-days: 1
+
+  publish-marketplace:
+    needs: package
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.publish_marketplace }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Download VSIX artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: vsix
+
       - name: Publish to Visual Studio Marketplace
-        run: npx --yes @vscode/vsce publish --oidc --no-yarn
+        run: npx --yes @vscode/vsce publish --oidc --packagePath extension.vsix
+
+  publish-openvsx:
+    needs: package
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.publish_openvsx }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Download VSIX artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: vsix
+
+      - name: Publish to Open VSX Registry
+        env:
+          OVSX_PAT: ${{ secrets.OVSX_PAT }}
+        run: |
+          if [ -n "$OVSX_PAT" ]; then
+            npx --yes ovsx publish extension.vsix -p "$OVSX_PAT"
+          else
+            unset OVSX_PAT
+            npx --yes ovsx publish extension.vsix --trusted-publishing
+          fi
