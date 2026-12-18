@@ -1,17 +1,21 @@
 {
-	"name": "action-buttons-ext",
-	"displayName": "VSCode Action Buttons Ext",
-	"description": "Add customizable buttons to the status bar to execute commands in terminal or short-cut actions",
+	"name": "pho-action-buttons-ext",
+	"displayName": "Pho Action Buttons Ext",
+	"description": "Fork of VSCode Action Buttons Ext by jkearins, adding multi-root folder groups, custom button groups, and exclusion rules",
 	"version": "0.2.2",
 	"icon": "images/logo-128.png",
-	"license": "SEE LICENSE IN LICENSE",
-	"publisher": "jkearins",
+	"license": "MIT",
+	"publisher": "phohale",
+	"author": {
+		"name": "Pho Hale"
+	},
+	"homepage": "https://github.com/CommanderPho/vscode-action-buttons#readme",
 	"bugs": {
-		"url": "https://github.com/jkearins/vscode-action-buttons/issues"
+		"url": "https://github.com/CommanderPho/vscode-action-buttons/issues"
 	},
 	"repository": {
 		"type": "git",
-		"url": "https://github.com/jkearins/vscode-action-buttons.git"
+		"url": "https://github.com/CommanderPho/vscode-action-buttons.git"
 	},
 	"engines": {
 		"vscode": "^1.63.0"

@@ -1,10 +1,19 @@
-# VSCode Action Buttons Ext
+# Pho Action Buttons Ext
 
-The VS Code extension adds buttons to status bar. The buttons can be used to execute custom commands in Terminal or to activate any VS Code command just like keyboard shortcuts do. The extension has adaptation for esp-idf framework.
+> **Fork Notice:** This extension is a fork of [VSCode Action Buttons Ext](https://marketplace.visualstudio.com/items?itemName=jkearins.action-buttons-ext) ([GitHub](https://github.com/jkearins/vscode-action-buttons)) by **John Kearins (`jkearins`)**, created to add additional features while preserving drop-in compatibility with existing `actionButtons` settings:
+>
+> * Multi-root workspace folder button groups (`groupFolderCommands`), including discovery from each folder's `.vscode/settings.json` and top-level `*.code-workspace` files.
+> * User-defined custom button groups (`{ group, children }`) with clickable hover tooltips and QuickPick menus.
+> * Glob-based exclusion rules (`actionButtons.exclude`) to hide matching buttons and groups across all sources.
+>
+> Full credit for the upstream extension goes to **John Kearins (`jkearins`)**. If you don't need these extra features, please consider installing the [original extension](https://marketplace.visualstudio.com/items?itemName=jkearins.action-buttons-ext). (Note: do not enable both extensions at the same time, as they share the same `actionButtons` configuration and command IDs.)
 
-## Thanks
+This VS Code extension adds customizable buttons to the status bar. The buttons can be used to execute custom commands in Terminal or to activate any VS Code command just like keyboard shortcuts do. The extension includes adaptation for the esp-idf framework.
 
-The extension is inspired by [vscode-action-buttons](https://github.com/seunlanlege/vscode-action-buttons) extension created by *Seun Lanlege*, maintains compatibility and expands functionality.
+## Thanks & Attribution
+
+* Forked from [vscode-action-buttons](https://github.com/jkearins/vscode-action-buttons) ([Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=jkearins.action-buttons-ext)) by *John Kearins (`jkearins`)*.
+* Originally inspired by [vscode-action-buttons](https://github.com/seunlanlege/vscode-action-buttons) by *Seun Lanlege*, maintaining compatibility and expanding functionality.
 
 ## Basic features
 
@@ -29,9 +38,9 @@ The extension is inspired by [vscode-action-buttons](https://github.com/seunlanl
 * Multi-root folder groups via `groupFolderCommands` (enabled by default).
   * Define `actionButtons.commands` in a folder's `.vscode/settings.json` or a top-level `*.code-workspace` file inside that folder. With the setting enabled, that folder appears as one status-bar button; click it to pick a command from a QuickPick.
 
-## Donation
+## Donation (Original Author)
 
-☕ If this project help you reduce time to develop, you can give me a cup of coffee ❤️ 
+☕ To support the original author (*John Kearins / `jkearins`*) of [VSCode Action Buttons Ext](https://github.com/jkearins/vscode-action-buttons), you can send them a cup of coffee ❤️ 
 
 [![paypal](https://www.paypalobjects.com/en_US/i/btn/btn_donateCC_LG.gif)](https://www.paypal.com/cgi-bin/webscr?cmd=_s-xclick&hosted_button_id=7M97FBCS5P9RA)
 
@@ -298,8 +307,8 @@ VS Code configuration for comfortable work in esp-idf will be described in separ
 
 ## Contributing
 
-- If you want to give feedback or report issue, please create a [new GitHub issue](https://github.com/jkearins/vscode-action-buttons/issues). Please check if a topic about your issue already exists.
-- Leave a review on [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=jkearins.action-buttons-ext#review-details).
+- For feedback or issues with this fork, please open a [new GitHub issue](https://github.com/CommanderPho/vscode-action-buttons/issues) (please check if a topic about your issue already exists).
+- Leave a review on [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=phohale.pho-action-buttons-ext#review-details).
 
 ## Release Notes
 
@@ -307,4 +316,4 @@ See [CHANGELOG](CHANGELOG.md) for more information.
 
 ## License
 
-[MIT](LICENSE.md)
+[MIT](LICENSE) — original copyright (c) 2022 John Kearins (`jkearins`).
