@@ -9,3 +9,5 @@ package-lock.json
 # Change Clusters (local metadata — do not commit)
 .vscode/change-clusters/
 .change-clusters/
+desktop.ini
+images/logo-128.ico
