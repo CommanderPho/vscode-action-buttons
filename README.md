@@ -308,7 +308,7 @@ VS Code configuration for comfortable work in esp-idf will be described in separ
 ## Contributing
 
 - For feedback or issues with this fork, please open a [new GitHub issue](https://github.com/CommanderPho/vscode-action-buttons/issues) (please check if a topic about your issue already exists).
-- Leave a review on [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=phohale.pho-action-buttons-ext#review-details).
+- Leave a review on [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=PhoHaleDev.pho-action-buttons-ext#review-details).
 
 ## Release Notes
 
