@@ -2,7 +2,7 @@
 	"name": "pho-action-buttons-ext",
 	"displayName": "Pho Action Buttons Ext",
 	"description": "Fork of VSCode Action Buttons Ext by jkearins, adding multi-root folder groups, custom button groups, and exclusion rules",
-	"version": "0.2.2",
+	"version": "0.2.3",
 	"icon": "images/logo-128.png",
 	"license": "MIT",
 	"publisher": "PhoHaleDev",
