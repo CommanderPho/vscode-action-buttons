@@ -1,11 +1,11 @@
 {
-	"name": "pho-action-buttons-ext",
-	"displayName": "Pho Action Buttons Ext",
+	"name": "pho-action-buttons",
+	"displayName": "Pho Action Buttons (Fork)",
 	"description": "Fork of VSCode Action Buttons Ext by jkearins, adding multi-root folder groups, custom button groups, and exclusion rules",
-	"version": "0.2.3",
+	"version": "0.2.5",
 	"icon": "images/logo-128.png",
 	"license": "MIT",
-	"publisher": "PhoHaleDev",
+	"publisher": "phohale",
 	"author": {
 		"name": "Pho Hale"
 	},
@@ -57,7 +57,8 @@
 						"reloadButton": "↻",
 						"loadNpmCommands": false,
 						"groupFolderCommands": true,
-						"exclude": []
+						"exclude": [],
+						"overflowMaxVisible": null
 					},
 					"properties": {
 						"commands": {
@@ -325,6 +326,16 @@
 									}
 								}
 							}
+						},
+						"overflowMaxVisible": {
+							"type": [
+								"number",
+								"null"
+							],
+							"required": false,
+							"default": null,
+							"minimum": 0,
+							"markdownDescription": "Maximum number of action buttons and groups to show on the status bar. Extra items move into a More overflow menu. The reload button is not counted. `null` disables overflow and shows every button."
 						}
 					}
 				}

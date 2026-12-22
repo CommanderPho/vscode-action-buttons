@@ -1,3 +1,7 @@
+### 0.2.4
+
+* Added opt-in `actionButtons.overflowMaxVisible`. When set, the first N action buttons/groups stay on the status bar and the rest move into a More overflow menu. Reload is not counted. Hidden group commands are flattened in the More QuickPick.
+
 ### 0.2.1
 
 * `groupFolderCommands` now defaults to `true` and also scans top-level `*.code-workspace` files inside each workspace folder (skipping the currently open workspace file and parsing JSONC comments/trailing commas).

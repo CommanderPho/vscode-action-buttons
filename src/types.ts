@@ -42,6 +42,18 @@ export interface ButtonOpts {
 	color: string;
 }
 
+export interface OverflowAction {
+	label: string;
+	description?: string;
+	detail?: string;
+	command: string;
+}
+
+export interface CollectedBarItem {
+	button: ButtonOpts;
+	overflowActions: OverflowAction[];
+}
+
 export interface Vars {
     [key: `${string}`]: string;
 }

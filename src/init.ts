@@ -1,7 +1,8 @@
 import { buildConfigFromPackageJson } from './packageJson';
 import { createExcludeMatcher } from './exclude';
+import { normalizeOverflowMaxVisible, splitOverflowItems } from './overflow';
 import * as vscode from 'vscode';
-import { ButtonOpts, CommandEntry, CommandOpts, ExcludeRule, ExcludeTarget, Vars, isCommandGroup } from './types';
+import { ButtonOpts, CollectedBarItem, CommandEntry, CommandOpts, ExcludeRule, ExcludeTarget, OverflowAction, Vars, isCommandGroup } from './types';
 import * as fs from 'fs';
 import * as path from 'path';
 
@@ -23,8 +24,10 @@ const init = async (context: vscode.ExtensionContext) => {
 	const cmds = config.get<CommandEntry[]>('commands');
 	const customVars = config.get<Vars>('customVars') || {};
 	const excludeRules = config.get<ExcludeRule[]>('exclude') || [];
+	const overflowMaxVisible = normalizeOverflowMaxVisible(config.get('overflowMaxVisible'));
 	const isExcluded = createExcludeMatcher(excludeRules);
 	const commands: Array<{ entry: CommandEntry; sourcePaths: string[] }> = [];
+	const barItems: CollectedBarItem[] = [];
 
 	const activeWorkspaceFile =
 		vscode.workspace.workspaceFile && vscode.workspace.workspaceFile.scheme === 'file'
@@ -105,7 +108,7 @@ const init = async (context: vscode.ExtensionContext) => {
 					return;
 				}
 				const header = entry.tooltip || `Actions for ${entry.group}`;
-				registerGroupButton({
+				barItems.push(registerGroupButton({
 					context,
 					idPrefix: `extension.actionButtons.customGroup.${customGroupIndex}`,
 					title: entry.group,
@@ -114,7 +117,7 @@ const init = async (context: vscode.ExtensionContext) => {
 					items: validChildren.map(cmd => ({ cmd })),
 					color: entry.color || defaultColor,
 					customVars
-				});
+				}));
 				customGroupIndex += 1;
 				registeredCount += 1;
 				return;
@@ -136,11 +139,18 @@ const init = async (context: vscode.ExtensionContext) => {
 			context.subscriptions.push(disposable);
 			disposables.push(disposable);
 
-			loadButton({
-				command: vsCommand,
-				name: cmd.name,
-				tooltip: cmd.tooltip || cmd.command,
-				color: cmd.color || defaultColor,
+			barItems.push({
+				button: {
+					command: vsCommand,
+					name: cmd.name,
+					tooltip: cmd.tooltip || cmd.command,
+					color: cmd.color || defaultColor,
+				},
+				overflowActions: [{
+					label: cmd.name,
+					description: cmd.tooltip || cmd.command,
+					command: vsCommand
+				}]
 			});
 			registeredCount += 1;
 		});
@@ -148,7 +158,15 @@ const init = async (context: vscode.ExtensionContext) => {
 
 	let folderGroupCount = 0;
 	if (groupFolderCommands) {
-		folderGroupCount = registerFolderGroups(context, defaultColor, isExcluded, activeWorkspaceFile, activeWorkspaceDir);
+		const folderItems = registerFolderGroups(context, defaultColor, isExcluded, activeWorkspaceFile, activeWorkspaceDir);
+		barItems.push(...folderItems);
+		folderGroupCount = folderItems.length;
+	}
+
+	const { visible, overflow } = splitOverflowItems(barItems, overflowMaxVisible);
+	visible.forEach(item => loadButton(item.button));
+	if (overflow.length) {
+		registerOverflowMenu(context, overflow, defaultColor);
 	}
 
 	if (registeredCount === 0 && folderGroupCount === 0) {
@@ -176,6 +194,13 @@ interface GroupButtonOpts {
 	folder?: vscode.WorkspaceFolder;
 }
 
+function overflowDetail(title: string, groupLabel: string | undefined, folder?: vscode.WorkspaceFolder): string {
+	if (folder) {
+		return groupLabel ? `${title} / ${groupLabel}` : title;
+	}
+	return title;
+}
+
 function registerGroupButton({
 	context,
 	idPrefix,
@@ -186,7 +211,8 @@ function registerGroupButton({
 	color,
 	customVars,
 	folder
-}: GroupButtonOpts) {
+}: GroupButtonOpts): CollectedBarItem {
+	const overflowActions: OverflowAction[] = [];
 	const enabledCommands: string[] = [];
 	const tooltip = new vscode.MarkdownString(undefined, true);
 	tooltip.appendMarkdown(`**${escapeMarkdown(header)}**\n\n`);
@@ -212,6 +238,13 @@ function registerGroupButton({
 			tooltip.appendMarkdown(` — ${escapeMarkdown(desc)}`);
 		}
 		tooltip.appendMarkdown('\n');
+
+		overflowActions.push({
+			label: cmd.name,
+			description: desc,
+			detail: overflowDetail(title, groupLabel, folder),
+			command: itemCommand
+		});
 	});
 
 	tooltip.appendMarkdown('\n_Click button to open QuickPick_');
@@ -240,11 +273,73 @@ function registerGroupButton({
 	context.subscriptions.push(disposable);
 	disposables.push(disposable);
 
+	return {
+		button: {
+			command: idPrefix,
+			name: `${title} $(chevron-up)`,
+			tooltip,
+			color,
+		},
+		overflowActions
+	};
+}
+
+function registerOverflowMenu(
+	context: vscode.ExtensionContext,
+	overflowItems: CollectedBarItem[],
+	defaultColor: string
+) {
+	const actions = overflowItems.reduce<OverflowAction[]>(
+		(all, item) => all.concat(item.overflowActions),
+		[]
+	);
+	const commandId = 'extension.actionButtons.overflow';
+	const enabledCommands = actions.map(action => action.command);
+	const tooltip = new vscode.MarkdownString(undefined, true);
+	tooltip.appendMarkdown('**More action buttons**\n\n');
+
+	actions.forEach(action => {
+		tooltip.appendMarkdown(`- [${escapeMarkdown(action.label)}](command:${action.command})`);
+		if (action.detail) {
+			tooltip.appendMarkdown(` _(${escapeMarkdown(action.detail)})_`);
+		}
+		if (action.description) {
+			tooltip.appendMarkdown(` — ${escapeMarkdown(action.description)}`);
+		}
+		tooltip.appendMarkdown('\n');
+	});
+
+	tooltip.appendMarkdown('\n_Click button to open QuickPick_');
+	tooltip.isTrusted = { enabledCommands };
+
+	const disposable = registerCommand(commandId, async () => {
+		const picked = await vscode.window.showQuickPick(
+			actions.map(action => ({
+				label: action.label,
+				description: action.description,
+				detail: action.detail,
+				command: action.command
+			})),
+			{
+				placeHolder: 'More action buttons',
+				matchOnDescription: true,
+				matchOnDetail: true
+			}
+		);
+
+		if (picked) {
+			await vscode.commands.executeCommand(picked.command);
+		}
+	});
+
+	context.subscriptions.push(disposable);
+	disposables.push(disposable);
+
 	loadButton({
-		command: idPrefix,
-		name: `${title} $(chevron-up)`,
+		command: commandId,
+		name: '$(ellipsis)',
 		tooltip,
-		color,
+		color: defaultColor
 	});
 }
 
@@ -254,15 +349,15 @@ function registerFolderGroups(
 	isExcluded: (target: ExcludeTarget) => boolean,
 	activeWorkspaceFile: string | undefined,
 	activeWorkspaceDir: string | undefined
-): number {
+): CollectedBarItem[] {
 	const folders = vscode.workspace.workspaceFolders || [];
 	if (folders.length <= 1 && !vscode.workspace.workspaceFile) {
-		return 0;
+		return [];
 	}
 
 	const activeWorkspacePath = activeWorkspaceFile ? normalizeFsPath(activeWorkspaceFile) : undefined;
 
-	let groupCount = 0;
+	const collected: CollectedBarItem[] = [];
 
 	folders.forEach((folder, folderIndex) => {
 		const isFileFolder = folder.uri.scheme === 'file';
@@ -331,7 +426,7 @@ function registerFolderGroups(
 			...wsFileData.customVars,
 			...(folderConfig.get<Vars>('customVars') || {})
 		};
-		registerGroupButton({
+		collected.push(registerGroupButton({
 			context,
 			idPrefix: `extension.actionButtons.group.${folderIndex}`,
 			title: folder.name,
@@ -341,11 +436,10 @@ function registerFolderGroups(
 			color: defaultColor,
 			customVars: folderCustomVars,
 			folder
-		});
-		groupCount += 1;
+		}));
 	});
 
-	return groupCount;
+	return collected;
 }
 
 async function executeAction(

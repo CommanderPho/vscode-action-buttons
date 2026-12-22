@@ -5,6 +5,7 @@
 > * Multi-root workspace folder button groups (`groupFolderCommands`), including discovery from each folder's `.vscode/settings.json` and top-level `*.code-workspace` files.
 > * User-defined custom button groups (`{ group, children }`) with clickable hover tooltips and QuickPick menus.
 > * Glob-based exclusion rules (`actionButtons.exclude`) to hide matching buttons and groups across all sources.
+> * Opt-in status-bar overflow (`actionButtons.overflowMaxVisible`) that keeps the first N buttons/groups visible and moves the rest into a More menu.
 >
 > Full credit for the upstream extension goes to **John Kearins (`jkearins`)**. If you don't need these extra features, please consider installing the [original extension](https://marketplace.visualstudio.com/items?itemName=jkearins.action-buttons-ext). (Note: do not enable both extensions at the same time, as they share the same `actionButtons` configuration and command IDs.)
 
@@ -37,6 +38,8 @@ This VS Code extension adds customizable buttons to the status bar. The buttons 
   * Use these variables in form like `${var}`.
 * Multi-root folder groups via `groupFolderCommands` (enabled by default).
   * Define `actionButtons.commands` in a folder's `.vscode/settings.json` or a top-level `*.code-workspace` file inside that folder. With the setting enabled, that folder appears as one status-bar button; click it to pick a command from a QuickPick.
+* Opt-in status-bar overflow via `overflowMaxVisible`.
+  * Keep the first N action buttons/groups on the status bar and open the rest from a `$(ellipsis)` More menu.
 
 ## Donation (Original Author)
 
@@ -113,6 +116,11 @@ This VS Code extension adds customizable buttons to the status bar. The buttons 
     * Array of rule objects used to hide matching action buttons and groups across all sources (configured `commands`, `loadNpmCommands`, and discovered folder `.vscode/settings.json` / `*.code-workspace` items). Defaults to `[]`. The reload button is never excluded.
     * Each rule supports `name`, `group`, `command`, `path`, and an optional `caseSensitive` override. All specified fields in a single rule must match (**AND**), and an item is hidden if it matches any rule (**OR**). Empty rules are ignored, and groups whose items are all excluded are omitted automatically.
     * `name`, `group`, and `command` accept `*` and `?` globs (case-insensitive by default). `path` accepts `*`, `**`, and `?` globs against the item's source path or folder name (case-insensitive on Windows by default), and a trailing `/` matches everything discovered inside that folder (e.g. `super_cool_repo/`).
+* **overflowMaxVisible**
+    * Maximum number of action buttons and groups to show on the status bar. Defaults to `null`, which disables overflow and shows every button.
+    * When set to a number `N >= 0`, the first `N` action items stay on the bar in their usual order (top-level commands and custom groups, then npm commands, then folder groups). Remaining items move into a `$(ellipsis)` More button. The reload button is not counted and stays pinned.
+    * Clicking More opens a QuickPick of the hidden actions. Hidden custom-group and folder-group commands are flattened into that list so a command can be run in one pick. Hovering More shows a clickable tooltip of the same actions.
+    * `0` hides every action button/group from the bar and leaves reload (if enabled) plus More. Negative values are treated as `null`.
 
 ```json
 	"actionButtons": {
@@ -120,7 +128,8 @@ This VS Code extension adds customizable buttons to the status bar. The buttons 
 			{ "name": "debug* Build" },
 			{ "path": "super_cool_repo/" },
 			{ "name": "Deploy*", "path": "legacy_app/" }
-		]
+		],
+		"overflowMaxVisible": 8
 	}
 ```
 
@@ -308,7 +317,7 @@ VS Code configuration for comfortable work in esp-idf will be described in separ
 ## Contributing
 
 - For feedback or issues with this fork, please open a [new GitHub issue](https://github.com/CommanderPho/vscode-action-buttons/issues) (please check if a topic about your issue already exists).
-- Leave a review on [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=PhoHaleDev.pho-action-buttons-ext#review-details).
+- Leave a review on [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=phohale.pho-action-buttons#review-details).
 
 ## Release Notes
 
