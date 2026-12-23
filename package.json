@@ -2,7 +2,7 @@
 	"name": "pho-action-buttons",
 	"displayName": "Pho Action Buttons (Fork)",
 	"description": "Fork of VSCode Action Buttons Ext by jkearins, adding multi-root folder groups, custom button groups, and exclusion rules",
-	"version": "0.2.5",
+	"version": "0.2.6",
 	"icon": "images/logo-128.png",
 	"license": "MIT",
 	"publisher": "phohale",
@@ -109,12 +109,22 @@
 												"markdownDescription": "Specifies whether to execute a VS Code command or terminal command"
 											},
 											"args": {
-												"type": "array",
-												"items": {
-													"type": "string"
-												},
+												"oneOf": [
+													{
+														"type": "array",
+														"items": {
+															"type": "string"
+														}
+													},
+													{
+														"type": "string"
+													},
+													{
+														"type": "object"
+													}
+												],
 												"default": [],
-												"markdownDescription": "List of arguments passed to VS Code command\n\nOnly valid when `useVsCodeApi` is `true`"
+												"markdownDescription": "Arguments passed to a VS Code command. Prefer an array of strings. A single string is accepted and treated as one argument (the usual `workbench.action.tasks.runTask` keybinding style). A single object is also passed as one argument.\n\nOnly valid when `useVsCodeApi` is `true`"
 											},
 											"ignoreCwd": {
 												"type": "boolean",
@@ -212,12 +222,22 @@
 															"markdownDescription": "Specifies whether to execute a VS Code command or terminal command"
 														},
 														"args": {
-															"type": "array",
-															"items": {
-																"type": "string"
-															},
+															"oneOf": [
+																{
+																	"type": "array",
+																	"items": {
+																		"type": "string"
+																	}
+																},
+																{
+																	"type": "string"
+																},
+																{
+																	"type": "object"
+																}
+															],
 															"default": [],
-															"markdownDescription": "List of arguments passed to VS Code command\n\nOnly valid when `useVsCodeApi` is `true`"
+															"markdownDescription": "Arguments passed to a VS Code command. Prefer an array of strings. A single string is accepted and treated as one argument (the usual `workbench.action.tasks.runTask` keybinding style). A single object is also passed as one argument.\n\nOnly valid when `useVsCodeApi` is `true`"
 														},
 														"ignoreCwd": {
 															"type": "boolean",
@@ -349,7 +369,7 @@
 		"pretest": "npm run compile && npm run lint",
 		"lint": "eslint src --ext ts",
 		"publish": "vsce publish",
-		"test": "node ./node_modules/vscode/bin/test"
+		"test": "node ./out/test/runUnitTests.js"
 	},
 	"devDependencies": {
 		"@types/vscode": "^1.63.0",

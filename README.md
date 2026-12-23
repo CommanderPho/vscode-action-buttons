@@ -156,7 +156,10 @@ This VS Code extension adds customizable buttons to the status bar. The buttons 
 * **useVsCodeApi**
     * Specifies whether to execute a VS Code command or terminal command. Defaults to `false`.
 * **args**
-    * Specifies additional arguments to pass to VS Code command. Only valid when `useVsCodeApi` is `true`.
+    * Specifies additional arguments to pass to a VS Code command. Only valid when `useVsCodeApi` is `true`.
+    * Prefer an array of strings, for example `"args": ["Launch TrayGroup"]`.
+    * A single string is accepted and treated as one argument. A bare string is the usual `workbench.action.tasks.runTask` keybinding style, for example `"args": "Launch TrayGroup"`.
+    * A single object is also passed as one argument, for example `"args": { "task": "Launch TrayGroup" }`.
 * 🔥 **ignoreCwd**
     * Specifies whether to ignore `cwd` parameter while creating a terminal. Defaults to `false` that means `cwd` is not ignored.
 * 🔥 **ignoreClear**

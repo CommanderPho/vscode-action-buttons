@@ -9,7 +9,7 @@ export interface CommandOpts {
 	color: string;
 	focus?: boolean;
 	useVsCodeApi?: boolean;
-	args?: string[];
+	args?: string | unknown[] | Record<string, unknown>;
 	ignoreCwd?: boolean;
 	ignoreClear?: boolean;
 	extraCommands?: string[];

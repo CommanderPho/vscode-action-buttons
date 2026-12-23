@@ -1,4 +1,5 @@
 import { buildConfigFromPackageJson } from './packageJson';
+import { normalizeCommandArgs } from './commandArgs';
 import { createExcludeMatcher } from './exclude';
 import { normalizeOverflowMaxVisible, splitOverflowItems } from './overflow';
 import * as vscode from 'vscode';
@@ -514,7 +515,7 @@ async function executeAction(
 	}
 
 	if (useVsCodeApi) {
-		vscode.commands.executeCommand(command, ...(args || []));
+		vscode.commands.executeCommand(command, ...normalizeCommandArgs(args));
 		return;
 	}
 
